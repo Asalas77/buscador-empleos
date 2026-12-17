@@ -1,0 +1,122 @@
+# Configuración del buscador de avisos.
+# Cada [[busqueda]] se consulta en los portales que indiques. Agrega tantas como quieras.
+
+[general]
+base_datos = "avisos.db"
+reporte = "reporte.html"
+paginas = 2                    # páginas por búsqueda y portal (siempre las más recientes)
+pausa_segundos = [2.0, 5.0]    # pausa al azar entre pedidos al mismo sitio
+# Laborum está detrás de Cloudflare y rechaza User-Agents que no parecen de navegador.
+user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+
+# --- Búsquedas: una por cada perfil de cargo del CV ---------------------------------------
+# Si no pones `portales`, se consulta en chiletrabajos, computrabajo, trabajando, laborum,
+# bne, getonboard y luk (empleospublicos tiene su propia búsqueda, al final).
+# excluir = ["practica", "alumno"]   # descarta avisos que mencionen alguna de estas palabras
+# incluir = ["sap"]                  # exige al menos una de estas palabras
+
+[[busqueda]]
+nombre = "jefe-proyectos"
+consulta = "jefe de proyectos TI"
+
+[[busqueda]]
+nombre = "jefe-desarrollo"
+consulta = "jefe de desarrollo"
+
+[[busqueda]]
+nombre = "jefe-informatica"
+consulta = "jefe de informática"
+
+[[busqueda]]
+nombre = "jefe-ti"
+consulta = "jefe de TI"
+
+[[busqueda]]
+nombre = "analista-desarrollo"
+consulta = "analista de desarrollo"
+
+[[busqueda]]
+nombre = "dotnet"
+consulta = "desarrollador .net"
+
+[[busqueda]]
+nombre = "desarrollador"
+consulta = "desarrollador"
+
+[[busqueda]]
+nombre = "desarrollador-web"
+consulta = "desarrollador web"
+
+[[busqueda]]
+nombre = "full-stack"
+consulta = "full stack"
+
+[[busqueda]]
+nombre = "sap-b1"
+consulta = "SAP Business One"
+
+[[busqueda]]
+nombre = "power-bi"
+consulta = "power bi"
+
+[[busqueda]]
+nombre = "informatica"
+consulta = "ingeniero en informática"
+
+# La búsqueda por palabra de Laborum calza casi solo con el título y trae pocos avisos de TI.
+# Esta trae TODOS los avisos del área Tecnología (el slug es el de la URL empleos-area-….html);
+# el puntaje de [perfil] se encarga de subir los que te calzan.
+[[busqueda]]
+nombre = "laborum-ti"
+portales = ["laborum"]
+paginas = 5                    # ~100 más recientes; alcanza para correrlo a diario
+laborum = { area = "tecnologia-sistemas-y-telecomunicaciones" }
+
+# Empleos Públicos (Estado) tiene pocas convocatorias abiertas a la vez: se leen todas en un
+# solo pedido y el puntaje de [perfil] sube las de TI. No participa en las búsquedas de arriba.
+[[busqueda]]
+nombre = "empleos-publicos"
+portales = ["empleospublicos"]
+empleospublicos = { todas = true }
+
+# --- Perfil: ordena el reporte por afinidad (0 a 100) -------------------------------------
+# Cada término calza sin importar mayúsculas, acentos, plural ni "/a". Pesa más si está en
+# el título. Lo de `evitar` no oculta el aviso: solo lo manda al fondo.
+[perfil]
+# Cargo en el título: 50 puntos si es de `cargos`, 30 si es de `cargos_alternativos`.
+cargos = [
+  "jefe de proyecto", "jefe de desarrollo", "jefe de informatica", "jefe de sistemas",
+  "jefe ti", "jefe de ti", "jefe de tecnologia", "subgerente de ti", "subgerente de desarrollo",
+  "subgerente de tecnologia", "project manager",
+  "lider tecnico", "tech lead", "integraciones", "consultor sap",
+  # tu especialidad: un aviso con SAP Business One en el título es un cargo para ti, no solo una tecnología
+  "sap business one", "sap b1",
+]
+cargos_alternativos = [
+  "desarrollador", "programador", "full stack", "backend", "ingeniero de software",
+  "analista de desarrollo", "analista desarrollador", "analista programador",
+  "arquitecto de software", "business intelligence", "analista bi",
+  # nombres de cargo del Estado (Empleos Públicos)
+  "departamento de informatica", "subdepartamento de informatica", "unidad de informatica",
+  "encargado de informatica", "tecnologias de la informacion", "desarrollo de sistemas",
+  "programacion de sistemas", "analista de sistemas",
+]
+tecnologias = [
+  ".net", "c#", "node", "nestjs", "vue", "react", "typescript",
+  "sql server", "oracle", "pl sql", "postgres", "postgresql",
+  "sap business one", "sap b1", "power bi", "data warehouse", "power apps",
+  "azure devops", "docker", "api rest", "erp", "scrum", "itil",
+]
+lugares = [
+  "santiago", "region metropolitana", "lampa", "colina", "quilicura", "pudahuel",
+  "curico", "talca", "maule", "remoto", "teletrabajo", "hibrido",
+]
+preferir = ["senior", "lider", "lead", "head", "manager", "subgerente", "gerente"]   # +10 en el título
+# −40 en el título. "semi senior" está porque tienes 20+ años; sácalo si te sirven esos cargos.
+evitar = ["practica", "practicante", "alumno", "estudiante", "junior", "trainee", "semi senior", "semisenior"]
+
+# PS Grupo Hunting (headhunter): ~20 vacantes en una sola página, se leen todas.
+[[busqueda]]
+nombre = "ps-grupo-hunting"
+portales = ["psgrupohunting"]
+psgrupohunting = { todas = true }

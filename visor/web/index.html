@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-KFNJRXTZ"></script>
+  <script src="ga.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Empresas de Chile por comuna · SII 2025</title>
+  <link rel="stylesheet" href="estilo.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div id="carga" role="status" aria-live="polite">
+    <div class="carga-caja">
+      <div class="carga-giro" aria-hidden="true"></div>
+      <p id="carga-texto">Cargando el panel…</p>
+      <div class="carga-barra"><span id="carga-avance"></span></div>
+      <p class="carga-nota">Con conexiones lentas puede tardar hasta un minuto la primera vez.</p>
+    </div>
+  </div>
+  <header class="cabecera">
+    <button type="button" id="b-tema" class="boton tema" aria-pressed="false" title="Cambiar entre modo claro y oscuro">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="luna" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="sol"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
+      <span>Modo oscuro</span>
+    </button>
+    <h1>Empresas de Chile por comuna</h1>
+    <p class="sub">Nómina de empresas personas jurídicas 2025 del SII cruzada con su nómina de direcciones
+      (1,1 millones de empresas vigentes), con los avisos de tu buscador y las empresas revisadas a mano.
+      Las consultas corren en tu navegador.</p>
+  </header>
+
+  <section class="filtros" aria-label="Filtros">
+    <label>Región
+      <select id="f-region"><option value="">Todas</option></select>
+    </label>
+    <label>Comuna
+      <select id="f-comuna"><option value="">Todas las comunas</option></select>
+    </label>
+    <label>Tamaño
+      <select id="f-tamano">
+        <option value="">Todos</option><option>Grande</option><option>Mediana</option>
+        <option>Pequeña</option><option>Micro</option><option>Sin información</option>
+      </select>
+    </label>
+    <label>Presencia
+      <select id="f-presencia">
+        <option value="">Casa matriz o sucursal</option><option>Casa matriz</option><option>Sucursal</option>
+      </select>
+    </label>
+    <label>Rubro
+      <select id="f-rubro"><option value="">Todos</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="f-con-avisos"> Solo con avisos</label>
+    <label class="ancho">Buscar
+      <input type="search" id="f-texto" placeholder="Razón social, RUT o actividad" autocomplete="off">
+    </label>
+    <button type="button" id="b-csv" class="boton">Descargar CSV</button>
+  </section>
+  <p class="nota" id="nota-alcance"></p>
+
+  <section class="kpis" aria-label="Resumen">
+    <div class="kpi c1"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l8-3v19M12 21V9l8 3v9M2 21h20M7 8h2M7 12h2M7 16h2M15 14h2M15 17h2"/></svg></span><div class="kpi-txt"><span class="kpi-t">Empresas</span><span class="kpi-v" id="k-total">—</span><span class="kpi-n">Vigentes en la zona</span></div></div>
+    <div class="kpi c2"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3h12v18M3 21h18M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></svg></span><div class="kpi-txt"><span class="kpi-t">Grandes</span><span class="kpi-v" id="k-grande">—</span><span class="kpi-n">Ventas sobre 100.000 UF</span></div></div>
+    <div class="kpi c3"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l2-5h14l2 5M4 9v12h16V9M3 9h18M9 21v-6h6v6"/></svg></span><div class="kpi-txt"><span class="kpi-t">Medianas</span><span class="kpi-v" id="k-mediana">—</span><span class="kpi-n">25.000 a 100.000 UF</span></div></div>
+    <div class="kpi c4"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v11h14V10"/></svg></span><div class="kpi-txt"><span class="kpi-t">Pequeñas</span><span class="kpi-v" id="k-pequena">—</span><span class="kpi-n">2.400 a 25.000 UF</span></div></div>
+    <div class="kpi c5"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v8M8 12h8"/></svg></span><div class="kpi-txt"><span class="kpi-t">Micro</span><span class="kpi-v" id="k-micro">—</span><span class="kpi-n">Hasta 2.400 UF</span></div></div>
+    <div class="kpi c6"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a5 5 0 0 0-4-5"/></svg></span><div class="kpi-txt"><span class="kpi-t">Trabajadores</span><span class="kpi-v" id="k-trab">—</span><span class="kpi-n">Dependientes, en todas sus sedes</span></div></div>
+    <div class="kpi c7"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H8l-4 4V5M8 9h8M8 13h5"/></svg></span><div class="kpi-txt"><span class="kpi-t">Avisos en la zona</span><span class="kpi-v" id="k-avisos">—</span><span class="kpi-n">Vistos por tu buscador</span></div></div>
+    <div class="kpi c8"><span class="kpi-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3"/></svg></span><div class="kpi-txt"><span class="kpi-t">Avisos afines</span><span class="kpi-v" id="k-afines">—</span><span class="kpi-n">Puntaje 60 o más</span></div></div>
+  </section>
+
+  <section class="graficos" aria-label="Gráficos">
+    <article class="panel graf"><h2>Empresas por tamaño</h2><div id="g-tamano" class="dona"></div></article>
+    <article class="panel graf ancho2"><h2>Rubros con más empresas</h2><div id="g-rubros" class="barras"></div></article>
+    <article class="panel graf"><h2>Trabajadores por tamaño</h2><div id="g-trab" class="barras"></div></article>
+    <article class="panel graf ancho2"><h2>Empresas según año de inicio</h2><div id="g-inicio" class="columnas"></div></article>
+    <article class="panel graf"><h2 id="t-zonas">Comunas con más empresas</h2><div id="g-zonas" class="barras"></div></article>
+    <article class="panel graf"><h2>Avisos por portal</h2><div id="g-portales" class="barras"></div></article>
+    <article class="panel graf"><h2>Avisos por puntaje de afinidad</h2><div id="g-puntaje" class="columnas"></div></article>
+  </section>
+
+  <section class="panel" aria-labelledby="t-avisos">
+    <div class="tabla-cab">
+      <h2 id="t-avisos">Avisos de empleo de tu buscador en la zona</h2>
+      <label class="en-linea">Puntaje mínimo
+        <select id="f-puntaje"><option value="0">Todos</option><option value="30">30 o más</option><option value="60" selected>60 o más</option></select>
+      </label>
+    </div>
+    <p class="nota" id="avisos-info"></p>
+    <div class="tabla-env corta">
+      <table>
+        <thead><tr><th class="n">Puntaje</th><th>Cargo</th><th>Empresa</th><th>Comuna</th><th>Portal</th><th>Visto</th></tr></thead>
+        <tbody id="cuerpo-avisos"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-empleos">
+    <div class="tabla-cab">
+      <h2 id="t-empleos">Empleos de los portales</h2>
+      <span class="nota" id="empleos-actualizado"></span>
+    </div>
+    <div class="filtros-empleos">
+      <label class="buscar-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input type="search" id="e-texto" placeholder="Cargo, empresa o lugar" autocomplete="off" aria-label="Buscar empleos"></label>
+      <label>Publicados
+        <select id="e-dias"><option value="1">Desde ayer</option><option value="7">Últimos 7 días</option><option value="15">Últimos 15 días</option><option value="30" selected>Últimos 30 días</option></select></label>
+      <label>Portal <select id="e-portal"><option value="">Todos</option></select></label>
+      <label>Búsqueda <select id="e-busqueda"><option value="">Todas</option></select></label>
+      <label>Puntaje mínimo
+        <select id="e-puntaje"><option value="0">Todos</option><option value="30">30 o más</option><option value="60">60 o más</option><option value="80">80 o más</option></select></label>
+      <label>Comuna <select id="e-comuna"><option value="">Todas</option></select></label>
+      <label class="check"><input type="checkbox" id="e-sueldo"> Con sueldo</label>
+    </div>
+    <div class="chips" id="e-resumen"></div>
+    <div class="tabla-env">
+      <table>
+        <thead><tr><th class="n">Puntaje</th><th>Cargo</th><th>Empresa</th><th>Lugar</th><th>Sueldo</th><th>Portal</th><th>Visto</th></tr></thead>
+        <tbody id="cuerpo-empleos"></tbody>
+      </table>
+    </div>
+    <div class="paginas">
+      <button type="button" class="boton" id="e-ant">Anterior</button>
+      <span id="e-info"></span>
+      <button type="button" class="boton" id="e-sig">Siguiente</button>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-resumen-avisos">
+    <div class="cab"><h2 id="t-resumen-avisos">Tus avisos de empleo en todo Chile</h2></div>
+    <p class="cuenta" id="cuenta" hidden></p>
+    <div class="mini-kpis" id="ra-kpis"></div>
+    <div class="graficos sin-margen">
+      <article class="graf ancho2"><h3>Avisos nuevos por día (últimos 30 días)</h3><div id="g-dia" class="columnas"></div></article>
+      <article class="graf"><h3>Avisos únicos por portal</h3><div id="g-unicos-portal" class="barras"></div></article>
+      <article class="graf"><h3>Afines por portal (puntaje 60 o más)</h3><div id="g-afines-portal" class="barras"></div></article>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-comparar">
+    <div class="cab"><h2 id="t-comparar">Comparar comunas</h2>
+      <span class="nota">Ordenadas por empresas medianas y grandes. Haz clic en una para verla arriba.</span></div>
+    <div class="tabla-envoltura"><table class="tabla-comp">
+      <thead><tr><th>Comuna</th><th>Región</th><th class="num">Empresas</th><th class="num">Grandes</th><th class="num">Trabajadores</th><th class="num">Medianas</th><th class="num">Trabajadores</th><th class="num">Pequeñas</th><th class="num">Trabajadores</th><th class="num">Medianas y grandes</th><th class="num">Avisos afines</th></tr></thead>
+      <tbody id="cuerpo-comparar"></tbody></table></div>
+    <div class="pie"><button type="button" class="boton" id="b-comp-mas">Ver todas las comunas</button></div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-revisadas">
+    <div class="cab"><h2 id="t-revisadas">Empresas revisadas</h2><span class="nota" id="rev-info"></span></div>
+    <div class="graficos sin-margen">
+      <article class="graf"><h3>Cómo reclutan</h3><div id="g-plataformas" class="barras"></div></article>
+      <article class="graf ancho2"><h3>Sitio, página de empleos y plataforma de cada empresa</h3>
+        <div class="tabla-envoltura alto"><table class="tabla-comp">
+          <thead><tr><th>Empresa</th><th>Comuna</th><th>Plataforma</th><th>Revisión</th><th>Enlaces</th></tr></thead>
+          <tbody id="cuerpo-revisadas"></tbody></table></div></article>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="t-tabla">
+    <div class="tabla-cab">
+      <h2 id="t-tabla">Empresas</h2>
+      <label class="buscar-lista"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input type="search" id="f-texto-lista" placeholder="Buscar en la lista: razón social, RUT o actividad" autocomplete="off" aria-label="Buscar en la lista de empresas">
+      </label>
+      <span class="nota" id="t-info"></span>
+    </div>
+    <div class="tabla-env">
+      <table id="tabla">
+        <thead><tr>
+          <th data-orden="razon_social">Razón social</th>
+          <th>RUT</th>
+          <th>Comuna</th>
+          <th>Presencia</th>
+          <th>Dirección</th>
+          <th data-orden="tramo_codigo">Tramo de ventas</th>
+          <th data-orden="trabajadores" class="n">Trabajadores</th>
+          <th data-orden="inicio">Inicio</th>
+          <th data-orden="avisos" class="n">Avisos</th>
+          <th>Actividad</th>
+        </tr></thead>
+        <tbody id="cuerpo"></tbody>
+      </table>
+    </div>
+    <p class="nota leyenda"><span class="marca">Revisada</span> empresa revisada a mano: sitio, página de empleos y plataforma en su ficha.</p>
+    <div class="paginas">
+      <button type="button" class="boton" id="b-ant">Anterior</button>
+      <span id="p-info"></span>
+      <button type="button" class="boton" id="b-sig">Siguiente</button>
+    </div>
+  </section>
+
+  <dialog id="ficha" aria-labelledby="ficha-titulo">
+    <div class="ficha-cab">
+      <h2 id="ficha-titulo"></h2>
+      <button type="button" class="boton" id="ficha-cerrar">Cerrar</button>
+    </div>
+    <p class="nota" id="ficha-sub"></p>
+    <dl id="ficha-datos"></dl>
+    <div class="enlaces" id="ficha-enlaces"></div>
+    <div id="ficha-revision"></div>
+    <div id="ficha-avisos"></div>
+    <h3>Sucursales vigentes</h3>
+    <div id="ficha-sucursales"></div>
+    <p class="nota">El SII no publica teléfono, correo, sitio web, dueños ni el monto exacto de ventas.</p>
+  </dialog>
+
+  <footer class="pie">
+    <span id="estado">Cargando DuckDB…</span>
+    <span>Fuente: <a href="https://www.sii.cl/sobre_el_sii/nominapersonasjuridicas.html" target="_blank" rel="noopener">SII, Nómina de personas jurídicas</a>, año comercial 2025.</span>
+  </footer>
+</body>
+</html>

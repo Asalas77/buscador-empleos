@@ -1,0 +1,15 @@
+__pycache__/
+avisos.db
+reporte.html
+logs/
+
+# Datos generados o pesados (se rehacen con construir_base_sii.py, exportar_parquet.py y preparar_datos.py)
+*.db
+datos/
+visor/web/datos/
+visor/web/vendor/
+visor/node_modules/
+reporte*.html
+*.tmp
+*.parquet.tmp
+.env

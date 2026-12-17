@@ -1,0 +1,15 @@
+{
+  "name": "visor-empresas-sii",
+  "private": true,
+  "description": "Visor de la Nómina de empresas del SII con DuckDB en el navegador",
+  "scripts": {
+    "vendor": "node copiar-vendor.mjs",
+    "dev": "node copiar-vendor.mjs && node servidor-dev.mjs"
+  },
+  "dependencies": {
+    "@duckdb/duckdb-wasm": "1.32.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,11 @@
+# Contexto de visor/Dockerfile: solo lo que necesita la imagen
+datos/
+logs/
+reporte.html
+avisos-prueba-guardia.db
+tests/
+**/__pycache__
+visor/node_modules
+visor/web/vendor
+visor/*.md
+*.xlsx
