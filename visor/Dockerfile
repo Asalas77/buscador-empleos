@@ -22,7 +22,8 @@ ENV PYTHONUNBUFFERED=1 TZ=America/Santiago HORA_BUSQUEDA=20:00
 RUN apt-get update && apt-get install -y --no-install-recommends nginx \
     && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
 WORKDIR /app
-RUN pip install --no-cache-dir httpx==0.28.1 beautifulsoup4==4.15.0 lxml==6.1.0 rapidfuzz==3.14.6 duckdb==2.0.1 tzdata \
+# duckdb 1.5.x: la 2.x exige AVX2 y se cae ("Illegal instruction") en la CPU del VPS (Xeon E7 v2)
+RUN pip install --no-cache-dir httpx==0.28.1 beautifulsoup4==4.15.0 lxml==6.1.0 rapidfuzz==3.14.6 duckdb==1.5.6 tzdata \
     && python -c "import duckdb; duckdb.sql('INSTALL sqlite')"
 COPY avisos/ avisos/
 COPY config.toml ./
