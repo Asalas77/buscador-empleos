@@ -211,3 +211,18 @@ dialog::backdrop { background: rgba(30, 36, 64, .35); backdrop-filter: blur(2px)
 .cv-acciones { display: flex; gap: 8px; margin: 8px 0 12px; }
 #cv-perfil .filtros label { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1; }
 #cv-perfil { margin-bottom: 12px; }
+th[data-orden-av] { cursor: pointer; }
+
+/* Barra con segunda serie (afines) encima */
+.barras .b { position: relative; }
+.barras .b2 { position: absolute; left: 0; top: 4px; height: 6px; border-radius: 3px; background: #36c48f; }
+.leyenda { display: flex; gap: 14px; flex-wrap: wrap; font-size: .78rem; color: var(--suave); margin-bottom: 8px; }
+.leyenda .m { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.leyenda .m1 { background: linear-gradient(90deg, var(--acento), #9b8cff); }
+.leyenda .m2 { background: #36c48f; }
+
+/* Aviso flotante mientras se aplican filtros */
+.ocupado { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 8px;
+  background: #1e1b4b; color: #fff; font-size: .85rem; padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.ocupado[hidden] { display: none; }
+.ocupado-giro { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: giro .8s linear infinite; }

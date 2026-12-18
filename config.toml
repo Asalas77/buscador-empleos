@@ -124,3 +124,9 @@ evitar = ["practica", "practicante", "alumno", "estudiante", "junior", "trainee"
 nombre = "ps-grupo-hunting"
 portales = ["psgrupohunting"]
 psgrupohunting = { todas = true }
+
+# Poder Judicial: ~150 concursos abiertos en una sola consulta, se leen todos.
+[[busqueda]]
+nombre = "poder-judicial"
+portales = ["poderjudicial"]
+poderjudicial = { todas = true }

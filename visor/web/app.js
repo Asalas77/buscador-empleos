@@ -43,7 +43,22 @@ let turno = 0; // descarta respuestas de consultas viejas si los filtros cambian
 
 // ---------- DuckDB ----------
 const plano = (v) => (typeof v === 'bigint' ? Number(v) : v);
+// Aviso «Cargando…» mientras hay consultas en curso; aparece solo si tardan más de 300 ms
+let enCurso = 0, timerOcupado = null;
+function ocupado(d) {
+  enCurso += d;
+  const aviso = document.getElementById('ocupado');
+  if (!aviso) return;
+  if (enCurso > 0 && !timerOcupado) timerOcupado = setTimeout(() => { aviso.hidden = false; }, 300);
+  if (enCurso <= 0) { enCurso = 0; clearTimeout(timerOcupado); timerOcupado = null; aviso.hidden = true; }
+}
+
 async function consulta(sql, params = []) {
+  ocupado(1);
+  try { return await consultaCruda(sql, params); } finally { ocupado(-1); }
+}
+
+async function consultaCruda(sql, params = []) {
   const res = params.length ? await conn.prepare(sql).then(async (st) => {
     try { return await st.query(...params); } finally { await st.close(); }
   }) : await conn.query(sql);
@@ -172,7 +187,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const compacto = new Intl.NumberFormat('es-CL', { notation: 'compact', maximumFractionDigits: 1 });
 
-function graficoBarras(cont, items, { color } = {}) {
+function graficoBarras(cont, items, { color, etiqueta2 = 'Afines (60+)' } = {}) {
   cont.replaceChildren();
   if (!items.length) { cont.append(el('p', 'vacio', 'Sin datos con estos filtros.')); return; }
   const max = Math.max(...items.map((i) => i.v), 1);
@@ -181,7 +196,13 @@ function graficoBarras(cont, items, { color } = {}) {
     const b = el('div', 'b'); b.style.width = `${(i.v / max) * 82}%`;
     if (i.color || color) b.style.background = i.color || color;
     b.title = `${i.t}: ${num(i.v)}`;
-    fila.append(b, el('span', 'v', num(i.v)));
+    // Segunda serie opcional (v2), dibujada como barra delgada encima, en la misma escala
+    if (i.v2 != null) {
+      const b2 = el('div', 'b2'); b2.style.width = `${i.v ? (i.v2 / i.v) * 100 : 0}%`;
+      b.title = `${i.t}: ${num(i.v)} · ${etiqueta2}: ${num(i.v2)}`;
+      b.append(b2);
+    }
+    fila.append(b, el('span', 'v', i.v2 != null ? `${num(i.v)} · ${num(i.v2)}` : num(i.v)));
     cont.append(el('div', 'et', i.t), fila);
   }
 }
@@ -316,31 +337,63 @@ function zonaAvisos() {
   return { w: 'true', p: [] };
 }
 
+// Orden de la tabla de avisos de la zona: clic en el encabezado; otro clic invierte el sentido
+const ordenAv = { col: 'puntaje', dir: 'DESC' };
+const POR_PAG_AV = 100;
+let pagAv = 0, mantenerPagAv = false;
+const COLS_AV = { puntaje: 'puntaje', cargo: "nullif(lower(cargo), '')", empresa: "nullif(lower(empresa), '')", comuna: "nullif(lower(comuna), '')", portales: 'portales', visto: 'visto' };
+function marcarOrdenAvisos() {
+  document.querySelectorAll('th[data-orden-av]').forEach((th) =>
+    th.setAttribute('aria-sort', th.dataset.ordenAv === ordenAv.col ? (ordenAv.dir === 'DESC' ? 'descending' : 'ascending') : 'none'));
+}
+function iniciarOrdenAvisos() {
+  const ir = (d) => { pagAv = Math.max(0, pagAv + d); mantenerPagAv = true; refrescarAvisos(); };
+  $('av-ant').onclick = () => ir(-1);
+  $('av-sig').onclick = () => ir(1);
+  document.querySelectorAll('th[data-orden-av]').forEach((th) => th.addEventListener('click', () => {
+    const c = th.dataset.ordenAv;
+    if (ordenAv.col === c) ordenAv.dir = ordenAv.dir === 'DESC' ? 'ASC' : 'DESC';
+    else { ordenAv.col = c; ordenAv.dir = c === 'puntaje' || c === 'visto' ? 'DESC' : 'ASC'; }
+    marcarOrdenAvisos();
+    refrescarAvisos();
+  }));
+  marcarOrdenAvisos();
+}
+
 async function refrescarAvisos(mio = turno) {
+  // Cualquier cambio de filtros u orden vuelve a la página 1; solo el paginador la mantiene
+  if (!mantenerPagAv) pagAv = 0;
+  mantenerPagAv = false;
   const z = zonaAvisos();
   const t = estado.texto.trim();
   const extra = t ? ' AND (cargo ILIKE ? OR empresa ILIKE ?)' : '';
   const pt = t ? [`%${t}%`, `%${t}%`] : [];
-  const [tot] = await consulta(`SELECT count(*)::INTEGER AS n, count(*) FILTER (WHERE puntaje >= 60)::INTEGER AS afines
-    FROM avisos WHERE ${z.w}${extra}`, [...z.p, ...pt]);
+  const [tot] = await consulta(`SELECT count(*)::INTEGER AS n, count(*) FILTER (WHERE puntaje >= 60)::INTEGER AS afines,
+      count(*) FILTER (WHERE coalesce(puntaje, 0) >= ?)::INTEGER AS filtrados
+    FROM avisos WHERE ${z.w}${extra}`, [estado.puntaje, ...z.p, ...pt]);
   const filas = await consulta(`SELECT id, cargo, empresa, comuna, portales, puntaje, CAST(visto AS VARCHAR) AS visto, url,
       rut_num, comuna_matriz_sii
     FROM avisos WHERE ${z.w}${extra} AND coalesce(puntaje, 0) >= ?
-    ORDER BY puntaje DESC NULLS LAST, visto DESC LIMIT 100`, [...z.p, ...pt, estado.puntaje]);
+    ORDER BY ${COLS_AV[ordenAv.col]} ${ordenAv.dir} NULLS LAST, puntaje DESC NULLS LAST, visto DESC LIMIT ${POR_PAG_AV} OFFSET ${pagAv * POR_PAG_AV}`, [...z.p, ...pt, estado.puntaje]);
   const portales = await consulta(`SELECT trim(p) AS t, count(*)::INTEGER AS n
     FROM (SELECT unnest(string_split(portales, ',')) AS p FROM avisos WHERE ${z.w}${extra}) GROUP BY 1 ORDER BY n DESC`, [...z.p, ...pt]);
   const puntajes = await consulta(`SELECT least(coalesce(puntaje, 0), 99) // 10 * 10 AS q, count(*)::INTEGER AS n
     FROM avisos WHERE ${z.w}${extra} GROUP BY q ORDER BY q`, [...z.p, ...pt]);
   if (mio !== turno) return;
   const NOMBRES = { chiletrabajos: 'Chiletrabajos', computrabajo: 'Computrabajo', trabajando: 'Trabajando.com', laborum: 'Laborum',
-                    bne: 'BNE', getonboard: 'Get on Board', luk: 'Luk', empleospublicos: 'Empleos Públicos' };
+                    bne: 'BNE', getonboard: 'Get on Board', luk: 'Luk', empleospublicos: 'Empleos Públicos', poderjudicial: 'Poder Judicial', psgrupohunting: 'PS Grupo Hunting' };
   graficoBarras($('g-portales'), portales.map((r) => ({ t: NOMBRES[r.t] || r.t, v: r.n })),
     { color: 'linear-gradient(90deg, #ff8a5b, #ffc09f)' });
   const porQ = Object.fromEntries(puntajes.map((r) => [r.q, r.n]));
   graficoColumnas($('g-puntaje'), [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((q) => ({ t: `${q}`, v: porQ[q] || 0 })));
   $('k-avisos').textContent = num(tot.n);
   $('k-afines').textContent = num(tot.afines);
-  $('avisos-info').textContent = `${num(filas.length)}${filas.length === 100 ? '+' : ''} avisos con puntaje ${estado.puntaje} o más`
+  const desde = tot.filtrados ? pagAv * POR_PAG_AV + 1 : 0;
+  const hasta = Math.min(tot.filtrados, (pagAv + 1) * POR_PAG_AV);
+  $('av-info').textContent = `${num(desde)}–${num(hasta)} de ${num(tot.filtrados)}`;
+  $('av-ant').disabled = pagAv === 0;
+  $('av-sig').disabled = hasta >= tot.filtrados;
+  $('avisos-info').textContent = `${num(tot.filtrados)} avisos con puntaje ${estado.puntaje} o más`
     + ' (la comuna sale de la ubicación del aviso; la empresa se cruza con el SII por su nombre).';
   dibujarAvisos($('cuerpo-avisos'), filas, true);
 }
@@ -549,13 +602,14 @@ let espera = null;
 // ---------- Empleos de los portales (últimos 30 días, con filtros propios) ----------
 const emp = { texto: '', dias: 30, portal: '', busqueda: '', puntaje: 0, comuna: '', sueldo: false, pagina: 0, total: 0 };
 const NOMBRES_PORTAL = { chiletrabajos: 'Chiletrabajos', computrabajo: 'Computrabajo', trabajando: 'Trabajando.com', laborum: 'Laborum',
-                         bne: 'BNE', getonboard: 'Get on Board', luk: 'Luk', empleospublicos: 'Empleos Públicos' };
+                         bne: 'BNE', getonboard: 'Get on Board', luk: 'Luk', empleospublicos: 'Empleos Públicos', poderjudicial: 'Poder Judicial', psgrupohunting: 'PS Grupo Hunting' };
 let turnoEmp = 0;
 const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
 function filtroEmpleos() {
   // La fecha de hoy va desde la página: current_date en DuckDB-WASM pide la extensión icu
-  const c = ['visto_ultima >= CAST(? AS DATE) - CAST(? AS INTEGER)'], p = [hoyISO(), emp.dias];
+  // «Publicados»: por la fecha en que el buscador vio el aviso por primera vez (visto_ultima es hoy para todo aviso aún vigente)
+  const c = ['visto >= CAST(? AS DATE) - CAST(? AS INTEGER)'], p = [hoyISO(), emp.dias];
   const t = emp.texto.trim();
   if (t) { c.push('(cargo ILIKE ? OR empresa ILIKE ? OR ubicacion ILIKE ?)'); p.push(`%${t}%`, `%${t}%`, `%${t}%`); }
   if (emp.portal) { c.push("list_contains(string_split(portales, ', '), ?)"); p.push(emp.portal); }
@@ -564,6 +618,56 @@ function filtroEmpleos() {
   if (emp.comuna) { c.push('comuna_sii = ?'); p.push(emp.comuna); }
   if (emp.sueldo) c.push("coalesce(sueldo, '') <> ''");
   return { where: 'WHERE ' + c.join(' AND '), params: p };
+}
+
+// Orden de «Empleos de los portales» (paginada: se ordena en la consulta)
+const ordenE = { col: 'visto', dir: 'DESC' };
+const COLS_E = { puntaje: 'puntaje', cargo: "nullif(lower(cargo), '')", empresa: "nullif(lower(empresa), '')",
+                 ubicacion: "nullif(lower(ubicacion), '')", sueldo: "nullif(sueldo, '')", portales: 'portales', visto: 'visto' };
+function iniciarOrdenEmpleos() {
+  const marcar = () => document.querySelectorAll('th[data-orden-e]').forEach((th) =>
+    th.setAttribute('aria-sort', th.dataset.ordenE === ordenE.col ? (ordenE.dir === 'DESC' ? 'descending' : 'ascending') : 'none'));
+  document.querySelectorAll('th[data-orden-e]').forEach((th) => th.addEventListener('click', () => {
+    const c = th.dataset.ordenE;
+    if (ordenE.col === c) ordenE.dir = ordenE.dir === 'DESC' ? 'ASC' : 'DESC';
+    else { ordenE.col = c; ordenE.dir = c === 'puntaje' || c === 'visto' ? 'DESC' : 'ASC'; }
+    emp.pagina = 0; marcar(); refrescarEmpleos({ contar: false });
+  }));
+  marcar();
+}
+
+// Orden en el navegador para tablas que ya tienen todas sus filas (CV, comparar comunas, revisadas).
+// Números con puntos de miles y fechas dd-mm-aaaa se comparan como número y fecha.
+function valorCelda(td) {
+  const t = (td?.textContent || '').trim();
+  if (/^\d{2}-\d{2}-\d{4}$/.test(t)) return t.split('-').reverse().join('');
+  if (/^-?[\d.]+(,\d+)?$/.test(t)) return parseFloat(t.replace(/\./g, '').replace(',', '.'));
+  return t.toLocaleLowerCase('es');
+}
+function ordenable(idCuerpo) {
+  const tb = $(idCuerpo);
+  const ths = [...tb.closest('table').querySelectorAll('thead th')];
+  let col = -1, dir = 1, propio = false;
+  const aplicar = () => {
+    const filas = [...tb.rows];
+    filas.sort((a, b) => {
+      const x = valorCelda(a.cells[col]), y = valorCelda(b.cells[col]);
+      if (x === '' || y === '') return x === '' ? (y === '' ? 0 : 1) : -1; // vacíos al final
+      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'es')) * dir;
+    });
+    propio = true; tb.append(...filas);
+  };
+  ths.forEach((th, i) => {
+    th.style.cursor = 'pointer';
+    th.addEventListener('click', () => {
+      if (col === i) dir = -dir;
+      else { col = i; dir = th.classList.contains('num') ? -1 : 1; } // números de mayor a menor
+      ths.forEach((h, j) => h.setAttribute('aria-sort', j === col ? (dir === 1 ? 'ascending' : 'descending') : 'none'));
+      aplicar();
+    });
+  });
+  // Si la tabla se vuelve a dibujar (otro filtro), se mantiene el orden elegido
+  new MutationObserver(() => { if (propio) { propio = false; return; } if (col >= 0) aplicar(); }).observe(tb, { childList: true });
 }
 
 async function refrescarEmpleos({ contar = true } = {}) {
@@ -582,7 +686,7 @@ async function refrescarEmpleos({ contar = true } = {}) {
   const filas = await consulta(`SELECT cargo, empresa, ubicacion, comuna, sueldo, portales, puntaje, url, rut_num, comuna_matriz_sii,
       CAST(visto AS VARCHAR) AS visto
     FROM avisos ${where}
-    ORDER BY visto DESC, puntaje DESC NULLS LAST LIMIT ${POR_PAGINA} OFFSET ${emp.pagina * POR_PAGINA}`, params);
+    ORDER BY ${COLS_E[ordenE.col]} ${ordenE.dir} NULLS LAST, visto DESC, puntaje DESC NULLS LAST LIMIT ${POR_PAGINA} OFFSET ${emp.pagina * POR_PAGINA}`, params);
   if (mio !== turnoEmp) return;
   const tb = $('cuerpo-empleos');
   tb.replaceChildren(...filas.map((a) => {
@@ -660,7 +764,10 @@ async function dibujarResumenAvisos() {
   graficoColumnas($('g-dia'), dias);
   const uni = await consulta(`SELECT p AS t, count(*)::INTEGER AS v FROM
       (SELECT unnest(string_split(portales, ', ')) AS p FROM avisos) GROUP BY p ORDER BY v DESC`);
-  graficoBarras($('g-unicos-portal'), uni.map((r) => ({ t: NOMBRES_PORTAL[r.t] || r.t, v: r.v })));
+  const afinesPor = await consulta(`SELECT p AS t, count(*)::INTEGER AS v FROM
+      (SELECT unnest(string_split(portales, ', ')) AS p FROM avisos WHERE puntaje >= 60) GROUP BY p`);
+  const af = Object.fromEntries(afinesPor.map((r) => [r.t, r.v]));
+  graficoBarras($('g-unicos-portal'), uni.map((r) => ({ t: NOMBRES_PORTAL[r.t] || r.t, v: r.v, v2: af[r.t] || 0 })));
   const por = await consulta(`SELECT p AS t, count(*)::INTEGER AS v FROM
       (SELECT unnest(string_split(portales, ', ')) AS p FROM avisos WHERE puntaje >= 60) GROUP BY p ORDER BY v DESC`);
   graficoBarras($('g-afines-portal'), por.map((r) => ({ t: NOMBRES_PORTAL[r.t] || r.t, v: r.v })),
@@ -886,6 +993,9 @@ async function main() {
   setTimeout(() => $('carga').remove(), 400);
   iniciarEmpleos().catch((e) => console.warn('empleos', e));
   iniciarCuenta();
+  iniciarOrdenAvisos();
+  iniciarOrdenEmpleos();
+  for (const id of ['cuerpo-cv', 'cuerpo-comparar', 'cuerpo-revisadas']) ordenable(id);
   iniciarCV();
   iniciarTablero().catch((e) => console.warn('tablero', e));
 }

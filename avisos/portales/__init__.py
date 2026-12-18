@@ -5,6 +5,6 @@ Cuando un portal cambie su sitio, solo hay que arreglar su módulo (y `python -m
 avisa cuál se rompió).
 """
 
-from . import bne, chiletrabajos, computrabajo, empleospublicos, getonboard, laborum, luk, psgrupohunting, trabajando
+from . import bne, chiletrabajos, computrabajo, empleospublicos, getonboard, laborum, luk, poderjudicial, psgrupohunting, trabajando
 
-PORTALES = {m.NOMBRE: m for m in (chiletrabajos, computrabajo, trabajando, laborum, bne, getonboard, luk, empleospublicos, psgrupohunting)}
+PORTALES = {m.NOMBRE: m for m in (chiletrabajos, computrabajo, trabajando, laborum, bne, getonboard, luk, empleospublicos, psgrupohunting, poderjudicial)}

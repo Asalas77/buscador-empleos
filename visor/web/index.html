@@ -10,6 +10,7 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <div id="ocupado" class="ocupado" role="status" aria-live="polite" hidden><span class="ocupado-giro" aria-hidden="true"></span>Cargando…</div>
   <div id="carga" role="status" aria-live="polite">
     <div class="carga-caja">
       <div class="carga-giro" aria-hidden="true"></div>
@@ -89,9 +90,14 @@
     <p class="nota" id="avisos-info"></p>
     <div class="tabla-env corta">
       <table>
-        <thead><tr><th class="n">Puntaje</th><th>Cargo</th><th>Empresa</th><th>Comuna</th><th>Portal</th><th>Visto</th></tr></thead>
+        <thead><tr><th class="n" data-orden-av="puntaje">Puntaje</th><th data-orden-av="cargo">Cargo</th><th data-orden-av="empresa">Empresa</th><th data-orden-av="comuna">Comuna</th><th data-orden-av="portales">Portal</th><th data-orden-av="visto">Visto</th></tr></thead>
         <tbody id="cuerpo-avisos"></tbody>
       </table>
+    </div>
+    <div class="paginas">
+      <button type="button" class="boton" id="av-ant">Anterior</button>
+      <span id="av-info"></span>
+      <button type="button" class="boton" id="av-sig">Siguiente</button>
     </div>
   </section>
 
@@ -144,7 +150,7 @@
     <div class="chips" id="e-resumen"></div>
     <div class="tabla-env">
       <table>
-        <thead><tr><th class="n">Puntaje</th><th>Cargo</th><th>Empresa</th><th>Lugar</th><th>Sueldo</th><th>Portal</th><th>Visto</th></tr></thead>
+        <thead><tr><th class="n" data-orden-e="puntaje">Puntaje</th><th data-orden-e="cargo">Cargo</th><th data-orden-e="empresa">Empresa</th><th data-orden-e="ubicacion">Lugar</th><th data-orden-e="sueldo">Sueldo</th><th data-orden-e="portales">Portal</th><th data-orden-e="visto">Visto</th></tr></thead>
         <tbody id="cuerpo-empleos"></tbody>
       </table>
     </div>
@@ -161,7 +167,7 @@
     <div class="mini-kpis" id="ra-kpis"></div>
     <div class="graficos sin-margen">
       <article class="graf ancho2"><h3>Avisos nuevos por día (últimos 30 días)</h3><div id="g-dia" class="columnas"></div></article>
-      <article class="graf"><h3>Avisos únicos por portal</h3><div id="g-unicos-portal" class="barras"></div></article>
+      <article class="graf"><h3>Avisos únicos por portal</h3><div class="leyenda"><span><i class="m m1"></i>Avisos únicos</span><span><i class="m m2"></i>Afines (60+)</span></div><div id="g-unicos-portal" class="barras"></div></article>
       <article class="graf"><h3>Afines por portal (puntaje 60 o más)</h3><div id="g-afines-portal" class="barras"></div></article>
     </div>
   </section>
