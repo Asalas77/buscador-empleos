@@ -5,11 +5,12 @@ import sys
 import tomllib
 import webbrowser
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import db, dedup, reporte
-from .cliente import Cliente
+from .cliente import Bloqueado, Cliente
 from .modelo import Aviso
 from .normalizar import norm
 from .perfil import Perfil
@@ -38,6 +39,10 @@ def cargar_config(ruta: Path) -> dict:
         "reporte": carpeta / general.get("reporte", "reporte.html"),
         "paginas": int(general.get("paginas", 2)),
         "pausa": tuple(general.get("pausa_segundos", (2.0, 5.0))),
+        # Portales sensibles a los bots: pausa y páginas propias (ver [general] en config.toml)
+        "pausa_portal": {p: tuple(v) for p, v in general.get("pausa_por_portal", {}).items()},
+        "paginas_portal": {p: int(v) for p, v in general.get("paginas_por_portal", {}).items()},
+        "horas_bloqueo": float(general.get("horas_pausa_si_bloquea", 24)),
         "user_agent": general.get("user_agent", UA_POR_DEFECTO),
         "busquedas": crudo.get("busqueda", []),
         "perfil": Perfil(crudo.get("perfil")),
@@ -74,21 +79,34 @@ def cmd_correr(args, cfg) -> int:
     paginas = args.paginas or cfg["paginas"]
     conn = db.conectar(cfg["base_datos"])
     total, errores = Counter(), 0
-    with Cliente(cfg["user_agent"], pausa=cfg["pausa"]) as cliente:
+    pausa_sitio = {urlsplit(PORTALES[p].BASE).netloc: v for p, v in cfg["pausa_portal"].items()
+                   if p in PORTALES and hasattr(PORTALES[p], "BASE")}
+    # Un portal que respondió 403 hace poco se deja descansar: insistir alarga el bloqueo
+    pausados = {} if getattr(args, "forzar", False) else portales_bloqueados(conn, ahora, cfg["horas_bloqueo"])
+    for portal, hasta in pausados.items():
+        print(f"{portal}: bloqueó al buscador; en pausa hasta {hasta:%d-%m %H:%M} (usa --forzar para intentar igual)")
+    with Cliente(cfg["user_agent"], pausa=cfg["pausa"], pausa_por_sitio=pausa_sitio) as cliente:
         for b in busquedas:
             paginas_b = args.paginas or int(b.get("paginas", paginas))
             for portal in b["portales"]:
                 if args.portal and portal != args.portal:
                     continue
+                if portal in pausados:
+                    continue
+                paginas_p = min(paginas_b, cfg["paginas_portal"].get(portal, paginas_b))
                 conteo, error, inicio = Counter(), None, _ahora().isoformat(sep=" ")
                 try:
                     opciones = b.get(portal) if isinstance(b.get(portal), dict) else {}
-                    for aviso in PORTALES[portal].buscar(cliente, b["consulta"], paginas_b, ahora, **opciones):
+                    for aviso in PORTALES[portal].buscar(cliente, b["consulta"], paginas_p, ahora, **opciones):
                         conteo["leidos"] += 1
                         if not pasa_filtros(aviso, b.get("incluir", []), b.get("excluir", [])):
                             conteo["filtrados"] += 1
                             continue
                         conteo[dedup.registrar(conn, aviso, b["nombre"], ts)] += 1
+                except Bloqueado as e:  # no se sigue pidiendo a ese portal en esta corrida ni en las próximas horas
+                    error = f"Bloqueado: {e}"
+                    errores += 1
+                    pausados[portal] = ahora + timedelta(hours=cfg["horas_bloqueo"])
                 except Exception as e:  # un portal caído no debe tumbar a los demás
                     error = f"{type(e).__name__}: {e}"
                     errores += 1
@@ -102,6 +120,19 @@ def cmd_correr(args, cfg) -> int:
     if total["nuevo"] + total["posible"]:
         print("\nPara ver los nuevos: python -m avisos reporte --abrir")
     return 1 if errores else 0
+
+
+def portales_bloqueados(conn, ahora, horas) -> dict:
+    """Portales cuya última corrida terminó en 403 hace menos de `horas`: {portal: hasta cuándo descansa}."""
+    pausados = {}
+    for portal, inicio, error in conn.execute(
+        "SELECT portal, inicio, error FROM corridas c WHERE id = (SELECT max(id) FROM corridas WHERE portal = c.portal)"
+    ):
+        if error and error.startswith("Bloqueado"):
+            hasta = datetime.fromisoformat(inicio).replace(tzinfo=ahora.tzinfo) + timedelta(hours=horas)
+            if hasta > ahora:
+                pausados[portal] = hasta
+    return pausados
 
 
 def _linea(prefijo, c, error) -> str:
@@ -261,6 +292,7 @@ def main(argv=None) -> int:
     s.add_argument("--busqueda", help="solo la búsqueda con este nombre")
     s.add_argument("--portal", choices=list(PORTALES), help="solo este portal")
     s.add_argument("--paginas", type=int, help="páginas por búsqueda y portal")
+    s.add_argument("--forzar", action="store_true", help="consulta también los portales en pausa por un bloqueo reciente")
     s.set_defaults(func=cmd_correr)
 
     s = sub.add_parser("reporte", help="genera la bandeja HTML con los avisos nuevos")

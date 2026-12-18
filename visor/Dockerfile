@@ -34,7 +34,7 @@ RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
 
 COPY visor/nginx.conf /etc/nginx/conf.d/visor.conf
 COPY visor/seguridad.inc /etc/nginx/seguridad.inc
-COPY visor/web/index.html visor/web/app.js visor/web/estilo.css visor/web/ga.js /usr/share/nginx/html/
+COPY visor/web/index.html visor/web/app.js visor/web/estilo.css visor/web/ga.js visor/web/perfil-cv.js /usr/share/nginx/html/
 COPY visor/web/datos/ /usr/share/nginx/html/datos/
 COPY --from=vendor /app/web/vendor/ /usr/share/nginx/html/vendor/
 

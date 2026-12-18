@@ -203,3 +203,11 @@ dialog::backdrop { background: rgba(30, 36, 64, .35); backdrop-filter: blur(2px)
 @media (prefers-reduced-motion: reduce) { .carga-giro { animation-duration: 3s; } }
 
 .cuenta { margin: 0 0 12px; padding: 8px 12px; background: #eef2ff; color: #3730a3; border-radius: 8px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+
+/* Afinidad según el CV */
+.cv-carga { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+#cv-subir, #cv-ver { background: linear-gradient(90deg, var(--acento), #8a5cff); border: 0; color: #fff; cursor: pointer; }
+#cv-texto { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid #cbd5e1; }
+.cv-acciones { display: flex; gap: 8px; margin: 8px 0 12px; }
+#cv-perfil .filtros label { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1; }
+#cv-perfil { margin-bottom: 12px; }

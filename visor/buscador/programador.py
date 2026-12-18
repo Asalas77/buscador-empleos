@@ -4,6 +4,7 @@ Variables de entorno:
   HORA_BUSQUEDA   hora diaria de la búsqueda, HH:MM en hora de Chile (por defecto 20:00)
   BASE_DATOS      base del buscador, en el volumen (por defecto /var/lib/buscador/avisos.db)
   DATOS_VISOR     carpeta que sirve nginx (por defecto /usr/share/nginx/html/datos)
+  BUSCAR_AL_INICIAR  0 para no buscar al arrancar (pruebas locales: evita pedir a los portales en cada reinicio)
 
 Al arrancar regenera avisos.parquet desde la base del volumen (así el visor muestra lo último aunque la
 imagen sea más vieja) y, si la última búsqueda tiene más de un día, busca de inmediato.
@@ -26,6 +27,7 @@ BASE = Path(os.environ.get("BASE_DATOS", "/var/lib/buscador/avisos.db"))
 DATOS = Path(os.environ.get("DATOS_VISOR", "/usr/share/nginx/html/datos"))
 CONFIG = Path("/app/config.toml")
 MARCA = BASE.with_name("ultima_busqueda.txt")
+BUSCAR_AL_INICIAR = os.environ.get("BUSCAR_AL_INICIAR", "1") != "0"
 
 
 def log(msg):
@@ -74,7 +76,7 @@ def main():
         ultima = datetime.fromisoformat(MARCA.read_text().strip())
     except (OSError, ValueError):
         ultima = None
-    if ultima is None or datetime.now(ZONA) - ultima > timedelta(hours=24):
+    if BUSCAR_AL_INICIAR and (ultima is None or datetime.now(ZONA) - ultima > timedelta(hours=24)):
         buscar()
     while True:
         t = proxima(datetime.now(ZONA))

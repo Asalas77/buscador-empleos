@@ -6,6 +6,10 @@ base_datos = "avisos.db"
 reporte = "reporte.html"
 paginas = 2                    # páginas por búsqueda y portal (siempre las más recientes)
 pausa_segundos = [2.0, 5.0]    # pausa al azar entre pedidos al mismo sitio
+# Computrabajo bloquea la IP (403) si se le pide seguido: más pausa y una sola página por búsqueda.
+pausa_por_portal = { computrabajo = [6.0, 10.0] }
+paginas_por_portal = { computrabajo = 1 }
+horas_pausa_si_bloquea = 24    # si un portal responde 403, no se le vuelve a pedir en este tiempo
 # Laborum está detrás de Cloudflare y rechaza User-Agents que no parecen de navegador.
 user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 

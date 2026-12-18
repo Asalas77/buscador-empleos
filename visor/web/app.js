@@ -5,6 +5,7 @@
 // - avisos.parquet (avisos de tu buscador cruzados con las empresas) y revisadas.parquet quedan en memoria.
 // ?v= cambia cuando cambia vendor/ (nginx lo deja en caché 7 días)
 import { iniciarDuckDB } from './vendor/duckdb.mjs?v=1.32.0-1';
+import { extraerPerfil, puntuar, textoDePDF } from './perfil-cv.js';
 
 // ---------- Modo claro / oscuro (se recuerda en este navegador) ----------
 function aplicarTema(t) {
@@ -720,6 +721,90 @@ async function iniciarTablero() {
   await Promise.all([dibujarResumenAvisos(), dibujarComparar(), dibujarRevisadas()]);
 }
 
+// ---------- Afinidad según el CV (todo en el navegador; el perfil queda en localStorage) ----------
+const CLAVE_PERFIL = 'perfil-cv';
+const lista = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+
+function mostrarPerfil(p) {
+  $('cv-cargos').value = p.cargos.join(', ');
+  $('cv-habilidades').value = p.habilidades.join(', ');
+  $('cv-comuna').value = p.comuna || '';
+  $('cv-alcance').value = p.alcance || 'region';
+  $('cv-perfil').hidden = false;
+}
+
+async function leerCV(texto) {
+  if (!texto.trim()) { $('cv-estado').textContent = 'No se encontró texto en el CV. Prueba pegándolo.'; return; }
+  const p = extraerPerfil(texto, comunas);
+  p.alcance = 'region';
+  mostrarPerfil(p);
+  $('cv-estado').textContent = `Encontramos ${p.cargos.length} cargos y ${p.habilidades.length} habilidades`
+    + (p.anios ? `, ${p.anios} años de experiencia.` : '.');
+  if (!p.cargos.length && !p.habilidades.length) $('cv-info').textContent = 'No reconocimos cargos ni habilidades: escríbelos tú en los campos de abajo.';
+}
+
+async function verMisAvisos() {
+  const p = { cargos: lista($('cv-cargos').value), habilidades: lista($('cv-habilidades').value),
+              comuna: $('cv-comuna').value, alcance: $('cv-alcance').value };
+  p.region = comunas.find((c) => c.comuna_sii === p.comuna)?.region || '';
+  try { localStorage.setItem(CLAVE_PERFIL, JSON.stringify(p)); } catch { /* modo privado: no se guarda */ }
+  if (!p.cargos.length && !p.habilidades.length) { $('cv-info').textContent = 'Escribe al menos un cargo o una habilidad.'; return; }
+  let filtro = 'true';
+  if (p.alcance === 'comuna' && p.comuna) filtro = `a.comuna_sii = ${sqlTexto(p.comuna)}`;
+  else if (p.alcance === 'region' && p.region) filtro = `c.region = ${sqlTexto(p.region)}`;
+  $('cv-info').textContent = 'Buscando avisos…';
+  const avisos = await consulta(`SELECT a.cargo, a.empresa, a.comuna, a.comuna_sii, c.region, a.portales, a.url, CAST(a.visto AS VARCHAR) AS visto
+    FROM avisos a LEFT JOIN comunas c USING (comuna_sii) WHERE ${filtro}`);
+  const filas = avisos.map((a) => ({ ...a, ...puntuar(p, a) })).filter((a) => a.puntaje >= 20)
+    .sort((x, y) => y.puntaje - x.puntaje || String(y.visto).localeCompare(String(x.visto))).slice(0, 100);
+  const donde = p.alcance === 'comuna' ? 'tu comuna' : p.alcance === 'region' ? (p.region ? `la región ${p.region}` : 'tu región') : 'todo Chile';
+  $('cv-info').textContent = filas.length
+    ? `${num(filas.length)} avisos afines en ${donde} (de ${num(avisos.length)} revisados; se muestran los 100 mejores).`
+    : `No hay avisos afines en ${donde} entre ${num(avisos.length)} avisos. Prueba con «Todo Chile» o agrega cargos.`;
+  const tb = $('cuerpo-cv'); tb.replaceChildren();
+  for (const f of filas) {
+    const tr = el('tr');
+    pildora(celda(tr, '', 'num'), f.puntaje);
+    const td = celda(tr, '');
+    const u = seguro(f.url);
+    if (u) td.append(enlace(u, f.cargo)); else td.textContent = f.cargo;
+    celda(tr, f.empresa); celda(tr, f.comuna);
+    celda(tr, String(f.portales || '').split(', ').map((x) => NOMBRES_PORTAL[x] || x).join(', '));
+    celda(tr, fecha(f.visto));
+    celda(tr, f.motivos.join(', '));
+    tb.append(tr);
+  }
+  $('cv-resultado').hidden = !filas.length;
+}
+
+function iniciarCV() {
+  opciones($('cv-comuna'), comunas.map((c) => [c.comuna_sii, c.comuna]).sort((a, b) => a[1].localeCompare(b[1], 'es')), 'Elige tu comuna');
+  $('cv-subir').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('cv-archivo').click(); } };
+  $('cv-archivo').onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    $('cv-estado').textContent = 'Leyendo tu CV…';
+    try {
+      const texto = /\.pdf$/i.test(f.name) || f.type === 'application/pdf' ? await textoDePDF(f) : await f.text();
+      await leerCV(texto);
+    } catch (err) {
+      console.error(err);
+      $('cv-estado').textContent = 'No se pudo leer el archivo. Prueba pegando el texto del CV.';
+    }
+    e.target.value = '';
+  };
+  $('cv-leer').onclick = () => leerCV($('cv-texto').value);
+  $('cv-perfil').onsubmit = (e) => { e.preventDefault(); verMisAvisos().catch((err) => { console.error(err); $('cv-info').textContent = 'Error al buscar avisos.'; }); };
+  $('cv-borrar').onclick = () => {
+    try { localStorage.removeItem(CLAVE_PERFIL); } catch { /* nada */ }
+    $('cv-texto').value = ''; $('cv-perfil').hidden = true; $('cv-resultado').hidden = true;
+    $('cv-info').textContent = ''; $('cv-estado').textContent = 'Perfil borrado de este navegador.';
+  };
+  let guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(CLAVE_PERFIL) || 'null'); } catch { /* nada */ }
+  if (guardado) { mostrarPerfil(guardado); $('cv-estado').textContent = 'Usando el perfil guardado en este navegador.'; verMisAvisos().catch(console.warn); }
+}
+
 // Cuenta regresiva hasta la próxima búsqueda diaria (datos/estado.json lo escribe el programador del contenedor)
 let estadoBusqueda = null;
 async function leerEstadoBusqueda() {
@@ -801,6 +886,7 @@ async function main() {
   setTimeout(() => $('carga').remove(), 400);
   iniciarEmpleos().catch((e) => console.warn('empleos', e));
   iniciarCuenta();
+  iniciarCV();
   iniciarTablero().catch((e) => console.warn('tablero', e));
 }
 

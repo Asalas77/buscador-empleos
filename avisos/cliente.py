@@ -12,8 +12,11 @@ class Bloqueado(Exception):
 
 
 class Cliente:
-    def __init__(self, user_agent: str, pausa=(2.0, 5.0), reintentos: int = 3, timeout: float = 25.0):
+    def __init__(self, user_agent: str, pausa=(2.0, 5.0), reintentos: int = 3, timeout: float = 25.0,
+                 pausa_por_sitio: dict | None = None):
         self.pausa = pausa
+        # pausas más largas para sitios sensibles, p. ej. {"cl.computrabajo.com": (6, 10)}
+        self.pausa_por_sitio = pausa_por_sitio or {}
         self.reintentos = reintentos
         self._ultimo: dict[str, float] = {}
         self._http = httpx.Client(
@@ -40,7 +43,7 @@ class Cliente:
     def _esperar(self, host: str):
         previo = self._ultimo.get(host)
         if previo is not None:
-            falta = random.uniform(*self.pausa) - (time.monotonic() - previo)
+            falta = random.uniform(*self.pausa_por_sitio.get(host, self.pausa)) - (time.monotonic() - previo)
             if falta > 0:
                 time.sleep(falta)
         self._ultimo[host] = time.monotonic()

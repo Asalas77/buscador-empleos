@@ -31,6 +31,10 @@ for (const f of ['duckdb-mvp.wasm', 'duckdb-eh.wasm', 'duckdb-browser-mvp.worker
   copyFileSync(join(dist, f), join(destino, f));
 }
 
+// PDF.js para leer el CV en el navegador (se carga solo si la persona sube un PDF)
+const pdfjs = join(aqui, 'node_modules', 'pdfjs-dist', 'build');
+for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) copyFileSync(join(pdfjs, f), join(destino, f));
+
 // Extensiones oficiales (firmadas) en la misma estructura que el repositorio de DuckDB: <versión>/<plataforma>/<nombre>
 for (const p of PLATAFORMAS) {
   const dir = join(destino, 'extensions', DUCKDB_VERSION, p);

@@ -95,6 +95,35 @@
     </div>
   </section>
 
+  <section class="panel" aria-labelledby="t-cv">
+    <div class="cab"><h2 id="t-cv">Tu afinidad según tu CV</h2>
+      <span class="nota">Tu CV se lee en tu navegador: no se sube ni se guarda en ningún servidor.</span></div>
+    <div class="cv-carga">
+      <label class="boton" id="cv-subir" for="cv-archivo" tabindex="0">Sube tu CV (PDF o texto)</label>
+      <input type="file" id="cv-archivo" accept=".pdf,.txt,application/pdf,text/plain" hidden>
+      <span id="cv-estado" class="nota">o pega el texto de tu CV:</span>
+    </div>
+    <textarea id="cv-texto" rows="3" placeholder="Pega aquí el texto de tu CV y presiona «Leer CV»"></textarea>
+    <div class="cv-acciones"><button type="button" class="boton" id="cv-leer">Leer CV</button>
+      <button type="button" class="boton" id="cv-borrar">Borrar mi perfil</button></div>
+    <form id="cv-perfil" hidden>
+      <p class="nota">Revisa y corrige lo que entendimos de tu CV (separa con comas).</p>
+      <div class="filtros">
+        <label>Cargos que buscas<input id="cv-cargos" type="text"></label>
+        <label>Habilidades<input id="cv-habilidades" type="text"></label>
+        <label>Tu comuna<select id="cv-comuna"></select></label>
+        <label>Dónde buscar<select id="cv-alcance">
+          <option value="comuna">Solo mi comuna</option><option value="region" selected>Mi región</option><option value="todo">Todo Chile</option>
+        </select></label>
+      </div>
+      <button type="submit" class="boton" id="cv-ver">Ver mis avisos</button>
+    </form>
+    <p id="cv-info" class="nota"></p>
+    <div class="tabla-envoltura alto" id="cv-resultado" hidden><table class="tabla-comp">
+      <thead><tr><th class="num">Afinidad</th><th>Cargo</th><th>Empresa</th><th>Comuna</th><th>Portal</th><th title="Fecha en que tu buscador vio el aviso por primera vez">Publicado</th><th>Por qué</th></tr></thead>
+      <tbody id="cuerpo-cv"></tbody></table></div>
+  </section>
+
   <section class="panel" aria-labelledby="t-empleos">
     <div class="tabla-cab">
       <h2 id="t-empleos">Empleos de los portales</h2>
